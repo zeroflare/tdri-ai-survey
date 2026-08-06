@@ -25,6 +25,7 @@ interface SurveyState {
   profile: UserProfile;
   prescreen: Record<string, PrescreenAnswer>;
   answers: Record<string, AnswerValue>;
+  naReasons: Record<string, string>;
 }
 
 function loadState(): SurveyState | null {
@@ -37,6 +38,7 @@ function loadState(): SurveyState | null {
       profile: parsed.profile,
       prescreen: parsed.prescreen,
       answers: parsed.answers,
+      naReasons: parsed.naReasons ?? {},
     };
   } catch {
     return null;
@@ -81,6 +83,21 @@ function pruneAnswersForPrescreen(
   return Object.fromEntries(Object.entries(answers).filter(([id]) => activeIds.has(id)));
 }
 
+function pruneNaReasons(
+  naReasons: Record<string, string>,
+  answers: Record<string, AnswerValue>,
+  prescreen: Record<string, PrescreenAnswer>,
+): Record<string, string> {
+  const activeIds = new Set(
+    getActiveModules(prescreen).flatMap((m) => m.questions.map((q) => q.id)),
+  );
+  return Object.fromEntries(
+    Object.entries(naReasons).filter(
+      ([id, reason]) => activeIds.has(id) && answers[id] === "na" && reason.trim() !== "",
+    ),
+  );
+}
+
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -91,6 +108,7 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile>({ ...EMPTY_PROFILE });
   const [prescreen, setPrescreen] = useState<Record<string, PrescreenAnswer>>(defaultPrescreen());
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
+  const [naReasons, setNaReasons] = useState<Record<string, string>>({});
   const [validationMsg, setValidationMsg] = useState("");
 
   useEffect(() => {
@@ -101,10 +119,12 @@ export default function App() {
         if (cancelled) return;
         const saved = loadState();
         const nextPrescreen = normalizePrescreen(saved?.prescreen);
+        const nextAnswers = pruneAnswersForPrescreen(saved?.answers ?? {}, nextPrescreen);
         setConsentAccepted(Boolean(saved?.consentAccepted));
         setProfile(normalizeProfile(saved?.profile));
         setPrescreen(nextPrescreen);
-        setAnswers(pruneAnswersForPrescreen(saved?.answers ?? {}, nextPrescreen));
+        setAnswers(nextAnswers);
+        setNaReasons(pruneNaReasons(saved?.naReasons ?? {}, nextAnswers, nextPrescreen));
         setBootState("ready");
       })
       .catch(() => {
@@ -138,11 +158,12 @@ export default function App() {
         profile,
         prescreen,
         answers,
+        naReasons,
         ...next,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     },
-    [consentAccepted, profile, prescreen, answers],
+    [consentAccepted, profile, prescreen, answers, naReasons],
   );
 
   const goTo = (next: StepId) => {
@@ -165,15 +186,32 @@ export default function App() {
   const handlePrescreenChange = (id: string, value: boolean) => {
     const nextPrescreen = { ...prescreen, [id]: value };
     const nextAnswers = pruneAnswersForPrescreen(answers, nextPrescreen);
+    const nextNaReasons = pruneNaReasons(naReasons, nextAnswers, nextPrescreen);
     setPrescreen(nextPrescreen);
     setAnswers(nextAnswers);
-    persist({ prescreen: nextPrescreen, answers: nextAnswers });
+    setNaReasons(nextNaReasons);
+    persist({
+      prescreen: nextPrescreen,
+      answers: nextAnswers,
+      naReasons: nextNaReasons,
+    });
   };
 
   const handleAnswerChange = (questionId: string, value: AnswerValue) => {
     const next = { ...answers, [questionId]: value };
+    const nextNaReasons = { ...naReasons };
+    if (value !== "na") {
+      delete nextNaReasons[questionId];
+    }
     setAnswers(next);
-    persist({ answers: next });
+    setNaReasons(nextNaReasons);
+    persist({ answers: next, naReasons: nextNaReasons });
+  };
+
+  const handleNaReasonChange = (questionId: string, reason: string) => {
+    const next = { ...naReasons, [questionId]: reason };
+    setNaReasons(next);
+    persist({ naReasons: next });
   };
 
   const handleRestart = () => {
@@ -182,6 +220,7 @@ export default function App() {
     setProfile({ ...EMPTY_PROFILE });
     setPrescreen(defaultPrescreen());
     setAnswers({});
+    setNaReasons({});
     setValidationMsg("");
     navigate(stepToPath("intro"));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -227,8 +266,10 @@ export default function App() {
     }
 
     if (step === "survey") {
-      if (!isSurveyComplete(answers, prescreen)) {
-        setValidationMsg("尚有題目未作答，請完成全部題目後再查看結果。");
+      if (!isSurveyComplete(answers, prescreen, naReasons)) {
+        setValidationMsg(
+          "尚有題目未作答，或「不適用」尚未填寫原因，請完成後再查看結果。",
+        );
         const firstMissing = document.querySelector(".question-card--unanswered");
         firstMissing?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -301,12 +342,19 @@ export default function App() {
             <Prescreening answers={prescreen} onChange={handlePrescreenChange} />
           )}
           {step === "survey" && (
-            <Questionnaire answers={answers} prescreen={prescreen} onChange={handleAnswerChange} />
+            <Questionnaire
+              answers={answers}
+              naReasons={naReasons}
+              prescreen={prescreen}
+              onChange={handleAnswerChange}
+              onNaReasonChange={handleNaReasonChange}
+            />
           )}
           {step === "result" && (
             <Results
               profile={profile}
               answers={answers}
+              naReasons={naReasons}
               prescreen={prescreen}
               onRestart={handleRestart}
             />

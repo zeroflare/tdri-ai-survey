@@ -12,11 +12,18 @@ import {
 interface ReportViewProps {
   profile: UserProfile;
   answers: Record<string, AnswerValue>;
+  naReasons?: Record<string, string>;
   prescreen: Record<string, PrescreenAnswer>;
   surveyVersion: string;
 }
 
-export function ReportView({ profile, answers, prescreen, surveyVersion }: ReportViewProps) {
+export function ReportView({
+  profile,
+  answers,
+  naReasons = {},
+  prescreen,
+  surveyVersion,
+}: ReportViewProps) {
   const survey = getSurveyData(surveyVersion);
   const result = calculateScore(answers, prescreen, surveyVersion);
   const activeModules = getActiveModules(prescreen, surveyVersion);
@@ -209,6 +216,11 @@ export function ReportView({ profile, answers, prescreen, surveyVersion }: Repor
                   <p className="answer-record__answer">
                     回答：<strong>{answer ? getAnswerLabel(answer, surveyVersion) : "未作答"}</strong>
                   </p>
+                  {answer === "na" && naReasons[question.id]?.trim() && (
+                    <p className="answer-record__na-reason">
+                      不適用原因：{naReasons[question.id].trim()}
+                    </p>
+                  )}
                 </div>
               );
             })}

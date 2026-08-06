@@ -9,14 +9,15 @@ import { CURRENT_SURVEY_VERSION } from "../data/survey";
 interface ResultsProps {
   profile: UserProfile;
   answers: Record<string, AnswerValue>;
+  naReasons: Record<string, string>;
   prescreen: Record<string, PrescreenAnswer>;
   onRestart: () => void;
 }
 
-export function Results({ profile, answers, prescreen, onRestart }: ResultsProps) {
+export function Results({ profile, answers, naReasons, prescreen, onRestart }: ResultsProps) {
   const payload = useMemo<ReportPayload>(
-    () => createReportPayload(profile, prescreen, answers, CURRENT_SURVEY_VERSION),
-    [profile, prescreen, answers],
+    () => createReportPayload(profile, prescreen, answers, CURRENT_SURVEY_VERSION, naReasons),
+    [profile, prescreen, answers, naReasons],
   );
   const reportUrl = useMemo(() => buildReportUrl(payload), [payload]);
   const [notifyStatus, setNotifyStatus] = useState<"pending" | "sent" | "failed" | "skipped">(
@@ -76,6 +77,7 @@ export function Results({ profile, answers, prescreen, onRestart }: ResultsProps
       <ReportView
         profile={profile}
         answers={answers}
+        naReasons={naReasons}
         prescreen={prescreen}
         surveyVersion={CURRENT_SURVEY_VERSION}
       />
