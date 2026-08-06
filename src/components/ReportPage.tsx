@@ -106,6 +106,7 @@ export function ReportPage() {
             <ReportView
               profile={payload.profile}
               answers={payload.answers}
+              naReasons={payload.naReasons}
               prescreen={payload.prescreen}
               surveyVersion={payload.surveyVersion}
             />

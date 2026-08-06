@@ -13,6 +13,8 @@ export interface ReportPayload {
   profile: UserProfile;
   prescreen: Record<string, PrescreenAnswer>;
   answers: Record<string, AnswerValue>;
+  /** 選擇「不適用」時的說明 */
+  naReasons: Record<string, string>;
 }
 
 /** v2 精簡格式：短 key + 短 value + lz-string 壓縮 */
@@ -26,6 +28,8 @@ interface CompactReportV2 {
   r: number;
   /** 答案字串，如 a1da2pb3n（題號 + 單字元答案） */
   a: string;
+  /** 不適用原因：[[短題號, 原因], ...] */
+  n?: [string, string][];
 }
 
 const ANSWER_TO_CHAR: Record<AnswerValue, string> = {
@@ -96,14 +100,34 @@ function decodeAnswers(encoded: string): Record<string, AnswerValue> {
   return result;
 }
 
+function encodeNaReasons(naReasons: Record<string, string>): [string, string][] {
+  return Object.entries(naReasons)
+    .filter(([, reason]) => reason.trim() !== "")
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, reason]) => [questionIdToShort(id), reason.trim()]);
+}
+
+function decodeNaReasons(encoded: [string, string][] | undefined): Record<string, string> {
+  if (!encoded) return {};
+  const result: Record<string, string> = {};
+  for (const [shortId, reason] of encoded) {
+    if (typeof shortId === "string" && typeof reason === "string" && reason.trim()) {
+      result[shortToQuestionId(shortId)] = reason.trim();
+    }
+  }
+  return result;
+}
+
 function toCompact(payload: ReportPayload): CompactReportV2 {
-  const { profile, prescreen, answers, surveyVersion } = payload;
+  const { profile, prescreen, answers, surveyVersion, naReasons } = payload;
+  const n = encodeNaReasons(naReasons);
   return {
     v: 2,
     s: compactSurveyVersion(surveyVersion),
     p: [profile.name, profile.company, profile.title, profile.email],
     r: encodePrescreen(prescreen),
     a: encodeAnswers(answers),
+    ...(n.length > 0 ? { n } : {}),
   };
 }
 
@@ -117,6 +141,7 @@ function fromCompact(compact: CompactReportV2): ReportPayload {
     profile: { name, company, title, email },
     prescreen: decodePrescreen(compact.r),
     answers: decodeAnswers(compact.a),
+    naReasons: decodeNaReasons(compact.n),
   };
 }
 
@@ -142,6 +167,7 @@ function decodeLegacyV1(encoded: string): ReportPayload | null {
       profile: parsed.profile,
       prescreen: parsed.prescreen,
       answers: parsed.answers,
+      naReasons: parsed.naReasons ?? {},
     };
   } catch {
     return null;
@@ -187,6 +213,7 @@ export function createReportPayload(
   prescreen: Record<string, PrescreenAnswer>,
   answers: Record<string, AnswerValue>,
   surveyVersion: string = CURRENT_SURVEY_VERSION,
+  naReasons: Record<string, string> = {},
 ): ReportPayload {
-  return { surveyVersion, profile, prescreen, answers };
+  return { surveyVersion, profile, prescreen, answers, naReasons };
 }

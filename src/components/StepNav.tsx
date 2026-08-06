@@ -23,11 +23,13 @@ export function StepNav({ current, completed, onSelect }: StepNavProps) {
       {STEPS.map((step, index) => {
         const isActive = step.id === current;
         const isDone = completed.has(step.id) || index < currentIndex;
+        // 評估結果只能透過「查看評估結果」進入，避免略過問卷驗證
+        const isSelectable = Boolean(onSelect) && step.id !== "result";
         const className = [
           "step-nav__item",
           isActive ? "step-nav__item--active" : "",
           isDone && !isActive ? "step-nav__item--done" : "",
-          onSelect ? "step-nav__item--clickable" : "",
+          isSelectable ? "step-nav__item--clickable" : "",
         ]
           .filter(Boolean)
           .join(" ");
@@ -38,8 +40,10 @@ export function StepNav({ current, completed, onSelect }: StepNavProps) {
             type="button"
             className={className}
             aria-current={isActive ? "step" : undefined}
-            onClick={() => onSelect?.(step.id)}
-            disabled={!onSelect}
+            onClick={() => {
+              if (isSelectable) onSelect?.(step.id);
+            }}
+            disabled={!isSelectable}
           >
             <span className="step-nav__num">{index + 1}</span>
             {step.label}

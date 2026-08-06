@@ -11,7 +11,9 @@ interface QuestionCardProps {
   weight: 1 | 2 | 3;
   riskDescription: string;
   answer: AnswerValue | undefined;
+  naReason: string;
   onChange: (value: AnswerValue) => void;
+  onNaReasonChange: (reason: string) => void;
 }
 
 export function QuestionCard({
@@ -21,15 +23,19 @@ export function QuestionCard({
   weight,
   riskDescription,
   answer,
+  naReason,
   onChange,
+  onNaReasonChange,
 }: QuestionCardProps) {
   const [showRisk, setShowRisk] = useState(false);
   const points = answer ? getQuestionPoints(answer, weight) : null;
   const glossaryTerms = getGlossaryMatches(text, hint);
+  const needsNaReason = answer === "na" && !naReason.trim();
+  const incomplete = !answer || needsNaReason;
 
   return (
     <div
-      className={`question-card${!answer ? " question-card--unanswered" : ""}`}
+      className={`question-card${incomplete ? " question-card--unanswered" : ""}`}
       id={`question-${id}`}
     >
       <div className="question-card__top">
@@ -51,15 +57,30 @@ export function QuestionCard({
               checked={answer === opt.value}
               onChange={() => onChange(opt.value)}
             />
-            <label htmlFor={`${id}-${opt.value}`}>
-              {opt.label}
-              <span className="answer-option__pts">
-                {formatPoints(getQuestionPoints(opt.value, weight))} 分
-              </span>
-            </label>
+            <label htmlFor={`${id}-${opt.value}`}>{opt.label}</label>
           </div>
         ))}
       </div>
+
+      {answer === "na" && (
+        <div className="na-reason">
+          <label className="na-reason__label" htmlFor={`${id}-na-reason`}>
+            請簡單說明不適用原因
+            <span className="profile-form__required" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <textarea
+            id={`${id}-na-reason`}
+            className="na-reason__input"
+            value={naReason}
+            onChange={(e) => onNaReasonChange(e.target.value)}
+            placeholder="例如：公司未使用此類工具／流程，或該情境不適用於本單位"
+            rows={2}
+            required
+          />
+        </div>
+      )}
 
       {points !== null && (
         <div className="question-card__points">
@@ -84,16 +105,26 @@ export function QuestionCard({
 
 interface QuestionnaireProps {
   answers: Record<string, AnswerValue>;
+  naReasons: Record<string, string>;
   prescreen: Record<string, PrescreenAnswer>;
   onChange: (questionId: string, value: AnswerValue) => void;
+  onNaReasonChange: (questionId: string, reason: string) => void;
 }
 
-export function Questionnaire({ answers, prescreen, onChange }: QuestionnaireProps) {
+export function Questionnaire({
+  answers,
+  naReasons,
+  prescreen,
+  onChange,
+  onNaReasonChange,
+}: QuestionnaireProps) {
   const activeModules = getActiveModules(prescreen);
   const scoreResult = calculateScore(answers, prescreen);
 
   const allQuestions = activeModules.flatMap((m) => m.questions);
-  const answeredCount = allQuestions.filter((q) => answers[q.id]).length;
+  const answeredCount = allQuestions.filter((q) =>
+    isQuestionComplete(answers[q.id], naReasons[q.id]),
+  ).length;
   const progress = allQuestions.length > 0 ? (answeredCount / allQuestions.length) * 100 : 0;
 
   return (
@@ -155,7 +186,9 @@ export function Questionnaire({ answers, prescreen, onChange }: QuestionnairePro
               weight={q.weight}
               riskDescription={q.riskDescription}
               answer={answers[q.id]}
+              naReason={naReasons[q.id] ?? ""}
               onChange={(v) => onChange(q.id, v)}
+              onNaReasonChange={(reason) => onNaReasonChange(q.id, reason)}
             />
           ))}
         </section>
@@ -168,13 +201,20 @@ export function getAllQuestionIds(prescreen: Record<string, PrescreenAnswer>): s
   return getActiveModules(prescreen).flatMap((m) => m.questions.map((q) => q.id));
 }
 
+function isQuestionComplete(answer: AnswerValue | undefined, naReason: string | undefined): boolean {
+  if (answer === undefined) return false;
+  if (answer === "na" && !naReason?.trim()) return false;
+  return true;
+}
+
 export function isSurveyComplete(
   answers: Record<string, AnswerValue>,
   prescreen: Record<string, PrescreenAnswer>,
+  naReasons: Record<string, string> = {},
 ): boolean {
   const ids = getAllQuestionIds(prescreen);
   if (ids.length === 0) return false;
-  return ids.every((id) => answers[id] !== undefined);
+  return ids.every((id) => isQuestionComplete(answers[id], naReasons[id]));
 }
 
 export function hasActiveModules(prescreen: Record<string, PrescreenAnswer>): boolean {
