@@ -21,6 +21,11 @@ export interface ScoreResult {
   needsPriority: boolean;
   highRiskFailures: QuestionResult[];
   lowScoreQuestions: QuestionResult[];
+  /** 回答「不知道」的題目。仍以 0 分計入得分與滿分 */
+  unknownQuestions: QuestionResult[];
+  unknownCount: number;
+  /** 未確認題數占本次適用題數的百分比，四捨五入到整數 */
+  unknownPercent: number;
   tier: { label: string; min: number; max: number; advice: string };
   activeModules: string[];
   inactiveModules: string[];
@@ -55,6 +60,7 @@ export function calculateScore(
   let totalQuestions = 0;
   const highRiskFailures: QuestionResult[] = [];
   const lowScoreQuestions: QuestionResult[] = [];
+  const unknownQuestions: QuestionResult[] = [];
   const activeModules: string[] = [];
   const inactiveModules: string[] = [];
 
@@ -87,6 +93,10 @@ export function calculateScore(
         maxPoints: question.weight,
       };
 
+      if (answer === "unknown") {
+        unknownQuestions.push(result);
+      }
+
       if (points < question.weight) {
         lowScoreQuestions.push(result);
       }
@@ -100,6 +110,9 @@ export function calculateScore(
   const maxScore = getMaxScore(prescreen, surveyVersion);
   const roundedScore = Math.round(score * 10) / 10;
   const scorePercent = maxScore > 0 ? Math.round((roundedScore / maxScore) * 1000) / 10 : 0;
+  const unknownCount = unknownQuestions.length;
+  const unknownPercent =
+    totalQuestions > 0 ? Math.round((unknownCount / totalQuestions) * 100) : 0;
   const needsPriority = highRiskFailures.length > 0;
   const tier =
     survey.scoreTiers.find((t) => scorePercent >= t.min && scorePercent <= t.max) ??
@@ -116,6 +129,9 @@ export function calculateScore(
     lowScoreQuestions: lowScoreQuestions.sort(
       (a, b) => b.maxPoints - b.points - (a.maxPoints - a.points),
     ),
+    unknownQuestions,
+    unknownCount,
+    unknownPercent,
     tier,
     activeModules,
     inactiveModules,

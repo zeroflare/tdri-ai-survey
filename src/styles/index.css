@@ -941,6 +941,30 @@ button {
   font-weight: 600;
 }
 
+.completeness-banner {
+  background: var(--color-warning-bg);
+  border: 1px solid #fedf89;
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  color: var(--color-warning);
+}
+
+.completeness-banner p {
+  margin: 0 0 0.35rem;
+}
+
+.completeness-banner__title {
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.completeness-banner__ids {
+  font-weight: 600;
+  margin-top: 0.35rem;
+  margin-bottom: 0;
+}
+
 .result-list {
   list-style: none;
   padding: 0;

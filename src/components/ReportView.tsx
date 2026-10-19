@@ -37,6 +37,18 @@ export function ReportView({
 
   return (
     <div>
+      {result.unknownCount > 0 && (
+        <div className="completeness-banner" role="status">
+          <p className="completeness-banner__title">本次自評完整度不足，結果僅供參考。</p>
+          <p>
+            共 {result.unknownCount} 題（{result.unknownPercent}%）回答「不知道」，這些題目以 0 分計入。建議補齊後重新評估。
+          </p>
+          <p className="completeness-banner__ids">
+            未確認題目：{result.unknownQuestions.map((q) => q.id).join("、")}
+          </p>
+        </div>
+      )}
+
       {result.needsPriority && (
         <div className="priority-banner">
           ⚠ 有 {result.highRiskFailures.length}{" "}
@@ -93,6 +105,14 @@ export function ReportView({
               <th>得分率</th>
               <td>{result.scorePercent}%</td>
             </tr>
+            {result.unknownCount > 0 && (
+              <tr>
+                <th>未確認題目</th>
+                <td>
+                  {result.unknownCount} 題（{result.unknownPercent}%）回答「不知道」
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
