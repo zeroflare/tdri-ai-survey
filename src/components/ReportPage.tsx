@@ -108,6 +108,7 @@ export function ReportPage() {
               answers={payload.answers}
               naReasons={payload.naReasons}
               prescreen={payload.prescreen}
+              satisfaction={payload.satisfaction}
               surveyVersion={payload.surveyVersion}
             />
           </>

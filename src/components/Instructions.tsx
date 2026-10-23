@@ -1,4 +1,19 @@
+import type { AnswerValue } from "../data/survey";
 import { getFullMaxScore, getModuleMaxScore, getSurveyData } from "../data/survey";
+
+const ANSWER_MEANINGS: Record<AnswerValue, string> = {
+  done: "有明確做法，而且正在實際執行。",
+  partial: "有做法，但符合以下任一：",
+  not_done: "確定目前沒有這個做法。",
+  unknown: "不確定公司是否有這個做法。",
+  na: "公司業務上不會發生這個情境。",
+};
+
+const PARTIAL_CONDITIONS = [
+  "尚未書面化",
+  "僅適用於部分人員或部分專案",
+  "未定期執行或檢查",
+] as const;
 
 export function Instructions() {
   const survey = getSurveyData();
@@ -51,9 +66,37 @@ export function Instructions() {
           </li>
           <li>
             <strong>作答方式：</strong>
-            每一題於「回答」欄勾選一項——已做到、部分做到、尚未做到、不知道或不適用。
+            每一題於「回答」欄勾選一項。請依本單位目前的做法來選，個人接案者就自己的作業情形判斷。負責人和實際執行的同事請用同一套標準。
           </li>
         </ul>
+        <table className="info-table info-table--answer-guide">
+          <thead>
+            <tr>
+              <th scope="col">選項</th>
+              <th scope="col">什麼時候選</th>
+            </tr>
+          </thead>
+          <tbody>
+            {survey.answerOptions.map((option) => (
+              <tr key={option.value}>
+                <th scope="row">{option.label}</th>
+                <td>
+                  {ANSWER_MEANINGS[option.value]}
+                  {option.value === "partial" && (
+                    <ul className="answer-guide__conditions">
+                      {PARTIAL_CONDITIONS.map((condition) => (
+                        <li key={condition}>{condition}</li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="card__subtitle">
+          「已做到」計該題滿分，「部分做到」計一半。同一題若有人選已做到、有人選部分做到，這題得分就會差一倍。
+        </p>
       </div>
 
       <div className="card">

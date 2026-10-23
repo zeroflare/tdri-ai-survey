@@ -1,6 +1,7 @@
 import { postToGoogleChat } from "./chatWebhook";
 import type { ReportPayload } from "./report";
 import { calculateScore, formatPoints } from "./scoring";
+import { isSatisfactionScore } from "./satisfaction";
 
 const NOTIFY_SESSION_PREFIX = "tdri-ai-survey-notified:";
 
@@ -23,6 +24,9 @@ function buildMessage({ payload, reportUrl }: NotifyOptions): string {
     `信箱：${profile.email}`,
     "",
     `評估結果：${formatPoints(result.score)} / ${result.maxScore} 分（${result.scorePercent}%）— ${tierLabel}`,
+    ...(isSatisfactionScore(payload.satisfaction)
+      ? [`問卷滿意度：${payload.satisfaction} / 10`]
+      : []),
     "",
     `報告連結：<${reportUrl}|查看評估報告>`,
   ].join("\n");

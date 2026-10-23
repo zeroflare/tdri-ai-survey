@@ -324,6 +324,28 @@ button {
   border-top: 2.5px solid var(--color-text);
 }
 
+.info-table--answer-guide {
+  margin-bottom: 0.75rem;
+}
+
+.info-table--answer-guide th {
+  width: auto;
+}
+
+.info-table--answer-guide th:first-child {
+  width: 6.5rem;
+  white-space: nowrap;
+}
+
+.answer-guide__conditions {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.answer-guide__conditions li + li {
+  margin-top: 0.15rem;
+}
+
 .section-block {
   margin-bottom: 1.5rem;
 }
@@ -745,6 +767,24 @@ button {
 .question-card--unanswered {
   border-color: #fecdca;
   background: #fffbfa;
+}
+
+.satisfaction-card__scale {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin: 0.15rem 0 0.85rem;
+}
+
+.satisfaction-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 16rem;
+}
+
+.satisfaction-field__select {
+  width: 100%;
+  cursor: pointer;
 }
 
 .question-card__top {

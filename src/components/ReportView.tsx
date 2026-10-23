@@ -14,6 +14,7 @@ interface ReportViewProps {
   answers: Record<string, AnswerValue>;
   naReasons?: Record<string, string>;
   prescreen: Record<string, PrescreenAnswer>;
+  satisfaction?: number | null;
   surveyVersion: string;
 }
 
@@ -22,6 +23,7 @@ export function ReportView({
   answers,
   naReasons = {},
   prescreen,
+  satisfaction,
   surveyVersion,
 }: ReportViewProps) {
   const survey = getSurveyData(surveyVersion);
@@ -84,6 +86,12 @@ export function ReportView({
             <dt>信箱</dt>
             <dd>{profile.email || "—"}</dd>
           </div>
+          {typeof satisfaction === "number" && (
+            <div>
+              <dt>問卷滿意度</dt>
+              <dd>{satisfaction} / 10</dd>
+            </div>
+          )}
         </dl>
       </div>
 

@@ -8,7 +8,7 @@ interface PrescreeningProps {
 }
 
 export function Prescreening({ answers, onChange }: PrescreeningProps) {
-  const prescreenQuestions = getSurveyData().prescreenQuestions;
+  const survey = getSurveyData();
 
   return (
     <div>
@@ -19,7 +19,7 @@ export function Prescreening({ answers, onChange }: PrescreeningProps) {
         </p>
       </div>
 
-      {prescreenQuestions.map((q) => (
+      {survey.prescreenQuestions.map((q) => (
         <div key={q.id} className="prescreen-item">
           <div className="prescreen-item__header">
             <span className="prescreen-item__id">分流-{q.id}</span>

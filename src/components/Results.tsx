@@ -11,13 +11,29 @@ interface ResultsProps {
   answers: Record<string, AnswerValue>;
   naReasons: Record<string, string>;
   prescreen: Record<string, PrescreenAnswer>;
+  satisfaction: number | null;
   onRestart: () => void;
 }
 
-export function Results({ profile, answers, naReasons, prescreen, onRestart }: ResultsProps) {
+export function Results({
+  profile,
+  answers,
+  naReasons,
+  prescreen,
+  satisfaction,
+  onRestart,
+}: ResultsProps) {
   const payload = useMemo<ReportPayload>(
-    () => createReportPayload(profile, prescreen, answers, CURRENT_SURVEY_VERSION, naReasons),
-    [profile, prescreen, answers, naReasons],
+    () =>
+      createReportPayload(
+        profile,
+        prescreen,
+        answers,
+        CURRENT_SURVEY_VERSION,
+        naReasons,
+        satisfaction,
+      ),
+    [profile, prescreen, answers, naReasons, satisfaction],
   );
   const reportUrl = useMemo(() => buildReportUrl(payload), [payload]);
   const [notifyStatus, setNotifyStatus] = useState<"pending" | "sent" | "failed" | "skipped">(
@@ -79,6 +95,7 @@ export function Results({ profile, answers, naReasons, prescreen, onRestart }: R
         answers={answers}
         naReasons={naReasons}
         prescreen={prescreen}
+        satisfaction={satisfaction}
         surveyVersion={CURRENT_SURVEY_VERSION}
       />
     </div>

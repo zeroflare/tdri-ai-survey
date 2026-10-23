@@ -16,6 +16,7 @@ import { StepNav, type StepId } from "./components/StepNav";
 import { SurveyBootScreen } from "./components/SurveyBootScreen";
 import { FeedbackButton } from "./components/FeedbackButton";
 import { pathnameToStep, stepToPath } from "./lib/routes";
+import { isSatisfactionScore } from "./lib/satisfaction";
 
 const STORAGE_KEY = "tdri-ai-survey-state";
 const PRESCREEN_IDS = ["01", "02", "03", "04", "05", "06"] as const;
@@ -26,6 +27,7 @@ interface SurveyState {
   prescreen: Record<string, PrescreenAnswer>;
   answers: Record<string, AnswerValue>;
   naReasons: Record<string, string>;
+  satisfaction: number | null;
 }
 
 function loadState(): SurveyState | null {
@@ -39,6 +41,7 @@ function loadState(): SurveyState | null {
       prescreen: parsed.prescreen,
       answers: parsed.answers,
       naReasons: parsed.naReasons ?? {},
+      satisfaction: isSatisfactionScore(parsed.satisfaction) ? parsed.satisfaction : null,
     };
   } catch {
     return null;
@@ -109,6 +112,7 @@ export default function App() {
   const [prescreen, setPrescreen] = useState<Record<string, PrescreenAnswer>>(defaultPrescreen());
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
   const [naReasons, setNaReasons] = useState<Record<string, string>>({});
+  const [satisfaction, setSatisfaction] = useState<number | null>(null);
   const [validationMsg, setValidationMsg] = useState("");
 
   useEffect(() => {
@@ -125,6 +129,7 @@ export default function App() {
         setPrescreen(nextPrescreen);
         setAnswers(nextAnswers);
         setNaReasons(pruneNaReasons(saved?.naReasons ?? {}, nextAnswers, nextPrescreen));
+        setSatisfaction(saved?.satisfaction ?? null);
         setBootState("ready");
       })
       .catch(() => {
@@ -159,11 +164,12 @@ export default function App() {
         prescreen,
         answers,
         naReasons,
+        satisfaction,
         ...next,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     },
-    [consentAccepted, profile, prescreen, answers, naReasons],
+    [consentAccepted, profile, prescreen, answers, naReasons, satisfaction],
   );
 
   const goTo = (next: StepId) => {
@@ -214,6 +220,11 @@ export default function App() {
     persist({ naReasons: next });
   };
 
+  const handleSatisfactionChange = (value: number | null) => {
+    setSatisfaction(value);
+    persist({ satisfaction: value });
+  };
+
   const handleRestart = () => {
     localStorage.removeItem(STORAGE_KEY);
     setConsentAccepted(false);
@@ -221,6 +232,7 @@ export default function App() {
     setPrescreen(defaultPrescreen());
     setAnswers({});
     setNaReasons({});
+    setSatisfaction(null);
     setValidationMsg("");
     navigate(stepToPath("intro"));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -266,10 +278,18 @@ export default function App() {
     }
 
     if (step === "survey") {
-      if (!isSurveyComplete(answers, prescreen, naReasons)) {
-        setValidationMsg(
-          "尚有題目未作答，或「不適用」尚未填寫原因，請完成後再查看結果。",
-        );
+      const surveyDone = isSurveyComplete(answers, prescreen, naReasons);
+      const satisfactionDone = isSatisfactionScore(satisfaction);
+      if (!surveyDone || !satisfactionDone) {
+        if (!surveyDone && !satisfactionDone) {
+          setValidationMsg(
+            "尚有題目未作答，或「不適用」尚未填寫原因，並請選擇問卷滿意度（1～10 分）。",
+          );
+        } else if (!surveyDone) {
+          setValidationMsg("尚有題目未作答，或「不適用」尚未填寫原因，請完成後再查看結果。");
+        } else {
+          setValidationMsg("請選擇問卷滿意度（1～10 分）後再查看結果。");
+        }
         const firstMissing = document.querySelector(".question-card--unanswered");
         firstMissing?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -346,8 +366,10 @@ export default function App() {
               answers={answers}
               naReasons={naReasons}
               prescreen={prescreen}
+              satisfaction={satisfaction}
               onChange={handleAnswerChange}
               onNaReasonChange={handleNaReasonChange}
+              onSatisfactionChange={handleSatisfactionChange}
             />
           )}
           {step === "result" && (
@@ -356,6 +378,7 @@ export default function App() {
               answers={answers}
               naReasons={naReasons}
               prescreen={prescreen}
+              satisfaction={satisfaction}
               onRestart={handleRestart}
             />
           )}

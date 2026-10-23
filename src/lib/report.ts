@@ -7,6 +7,7 @@ import {
   resolveReportSurveyVersion,
 } from "../data/survey";
 import type { UserProfile } from "../components/BasicInfo";
+import { isSatisfactionScore } from "./satisfaction";
 
 export interface ReportPayload {
   surveyVersion: string;
@@ -15,6 +16,8 @@ export interface ReportPayload {
   answers: Record<string, AnswerValue>;
   /** 選擇「不適用」時的說明 */
   naReasons: Record<string, string>;
+  /** 問卷滿意度 1–10；舊報告可能沒有 */
+  satisfaction?: number;
 }
 
 /** v2 精簡格式：短 key + 短 value + lz-string 壓縮 */
@@ -30,6 +33,8 @@ interface CompactReportV2 {
   a: string;
   /** 不適用原因：[[短題號, 原因], ...] */
   n?: [string, string][];
+  /** 問卷滿意度 1–10 */
+  sat?: number;
 }
 
 const ANSWER_TO_CHAR: Record<AnswerValue, string> = {
@@ -119,7 +124,7 @@ function decodeNaReasons(encoded: [string, string][] | undefined): Record<string
 }
 
 function toCompact(payload: ReportPayload): CompactReportV2 {
-  const { profile, prescreen, answers, surveyVersion, naReasons } = payload;
+  const { profile, prescreen, answers, surveyVersion, naReasons, satisfaction } = payload;
   const n = encodeNaReasons(naReasons);
   return {
     v: 2,
@@ -128,6 +133,7 @@ function toCompact(payload: ReportPayload): CompactReportV2 {
     r: encodePrescreen(prescreen),
     a: encodeAnswers(answers),
     ...(n.length > 0 ? { n } : {}),
+    ...(isSatisfactionScore(satisfaction) ? { sat: satisfaction } : {}),
   };
 }
 
@@ -142,6 +148,7 @@ function fromCompact(compact: CompactReportV2): ReportPayload {
     prescreen: decodePrescreen(compact.r),
     answers: decodeAnswers(compact.a),
     naReasons: decodeNaReasons(compact.n),
+    ...(isSatisfactionScore(compact.sat) ? { satisfaction: compact.sat } : {}),
   };
 }
 
@@ -168,6 +175,7 @@ function decodeLegacyV1(encoded: string): ReportPayload | null {
       prescreen: parsed.prescreen,
       answers: parsed.answers,
       naReasons: parsed.naReasons ?? {},
+      ...(isSatisfactionScore(parsed.satisfaction) ? { satisfaction: parsed.satisfaction } : {}),
     };
   } catch {
     return null;
@@ -214,6 +222,14 @@ export function createReportPayload(
   answers: Record<string, AnswerValue>,
   surveyVersion: string = CURRENT_SURVEY_VERSION,
   naReasons: Record<string, string> = {},
+  satisfaction?: number | null,
 ): ReportPayload {
-  return { surveyVersion, profile, prescreen, answers, naReasons };
+  return {
+    surveyVersion,
+    profile,
+    prescreen,
+    answers,
+    naReasons,
+    ...(isSatisfactionScore(satisfaction) ? { satisfaction } : {}),
+  };
 }

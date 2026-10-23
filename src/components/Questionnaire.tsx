@@ -2,6 +2,13 @@ import { useState } from "react";
 import type { AnswerValue, PrescreenAnswer } from "../data/survey";
 import { getActiveModules, getGlossaryMatches, getSurveyData } from "../data/survey";
 import { calculateScore, formatPoints, getQuestionPoints, getRiskLabel } from "../lib/scoring";
+import {
+  SATISFACTION_MAX,
+  SATISFACTION_MIN,
+  SATISFACTION_PROMPT,
+  isSatisfactionScore,
+  parseSatisfactionScore,
+} from "../lib/satisfaction";
 import { GlossaryNotes } from "./GlossaryNotes";
 
 interface QuestionCardProps {
@@ -107,16 +114,20 @@ interface QuestionnaireProps {
   answers: Record<string, AnswerValue>;
   naReasons: Record<string, string>;
   prescreen: Record<string, PrescreenAnswer>;
+  satisfaction: number | null;
   onChange: (questionId: string, value: AnswerValue) => void;
   onNaReasonChange: (questionId: string, reason: string) => void;
+  onSatisfactionChange: (value: number | null) => void;
 }
 
 export function Questionnaire({
   answers,
   naReasons,
   prescreen,
+  satisfaction,
   onChange,
   onNaReasonChange,
+  onSatisfactionChange,
 }: QuestionnaireProps) {
   const activeModules = getActiveModules(prescreen);
   const scoreResult = calculateScore(answers, prescreen);
@@ -193,6 +204,52 @@ export function Questionnaire({
           ))}
         </section>
       ))}
+
+      {allQuestions.length > 0 && (
+        <section
+          id="satisfaction"
+          className={`question-card satisfaction-card${
+            isSatisfactionScore(satisfaction) ? "" : " question-card--unanswered"
+          }`}
+        >
+          <div className="question-card__top">
+            <span className="question-card__id">滿意度</span>
+            <p className="question-card__text">
+              對問卷的滿意度調查
+              <span className="profile-form__required" aria-hidden="true">
+                *
+              </span>
+            </p>
+          </div>
+          <p>{SATISFACTION_PROMPT}</p>
+          <p className="satisfaction-card__scale">
+            1 分表示非常不滿意，10 分表示非常滿意。此分數不計入資安自評得分。
+          </p>
+          <div className="satisfaction-field">
+            <label className="profile-form__label" htmlFor="satisfaction-score">
+              滿意度分數
+            </label>
+            <select
+              id="satisfaction-score"
+              className="profile-form__input satisfaction-field__select"
+              value={satisfaction ?? ""}
+              required
+              aria-required="true"
+              onChange={(e) => onSatisfactionChange(parseSatisfactionScore(e.target.value))}
+            >
+              <option value="">請選擇</option>
+              {Array.from(
+                { length: SATISFACTION_MAX - SATISFACTION_MIN + 1 },
+                (_, index) => SATISFACTION_MIN + index,
+              ).map((score) => (
+                <option key={score} value={score}>
+                  {score} 分
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
